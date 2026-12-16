@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Control de pagos de postgrado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: encabezado institucional sobrio, pestañas, una columna de trabajo de hasta 1100px */
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --ink:#14212b; --muted:#5b6b78; --line:#d9e0e6;
+  --accent:#1d4f73; --accent-ink:#ffffff; --accent-soft:#e3eef6;
+  --good:#1e7a4c; --good-bg:#e1f3e9; --warn:#92600a; --warn-bg:#fbefd5; --bad:#a32b2b; --bad-bg:#f9e1e1;
+  --neutral-bg:#e9edf1;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f171e; --surface:#17222b; --ink:#e6edf2; --muted:#93a3b0; --line:#2a3a46;
+  --accent:#6fb1e0; --accent-ink:#0b1822; --accent-soft:#1b3142;
+  --good:#6fd0a0; --good-bg:#16372a; --warn:#eab95c; --warn-bg:#3a2e12; --bad:#f09090; --bad-bg:#3d1c1c;
+  --neutral-bg:#24323d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f171e; --surface:#17222b; --ink:#e6edf2; --muted:#93a3b0; --line:#2a3a46;
+  --accent:#6fb1e0; --accent-ink:#0b1822; --accent-soft:#1b3142;
+  --good:#6fd0a0; --good-bg:#16372a; --warn:#eab95c; --warn-bg:#3a2e12; --bad:#f09090; --bad-bg:#3d1c1c;
+  --neutral-bg:#24323d; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
+.inst{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--font-head);font-size:26px;line-height:1.15;margin:2px 0 0;text-wrap:balance}
+h2{font-family:var(--font-head);font-size:18px;margin:0 0 4px}
+h3{font-size:14px;margin:0 0 8px}
+.tabs{display:flex;gap:4px}
+.tab{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:6px;font:inherit;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-width:0;width:100%}
+input:focus,select:focus,button:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:6px;padding:9px 16px;cursor:pointer;font-weight:500}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+.btn:disabled{opacity:.55;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.row>*{flex:1 1 160px}
+.row>.fit{flex:0 0 auto}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill.neutral{background:var(--neutral-bg);color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;white-space:nowrap}
+td.num,th.num{text-align:right}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--accent-soft)}
+tr.detail>td{background:var(--bg);padding:14px}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.tile b{display:block;font-family:var(--font-head);font-size:24px;font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--muted)}
+.msg{padding:10px 12px;border-radius:6px;font-size:14px}
+.msg.bad{background:var(--bad-bg);color:var(--bad)}
+.msg.good{background:var(--good-bg);color:var(--good)}
+.msg.info{background:var(--accent-soft);color:var(--ink)}
+.hint{font-size:12px;color:var(--muted)}
+.items{display:flex;flex-direction:column;gap:0}
+.item{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px 14px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.item:last-child{border-bottom:0}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:640px){.item{grid-template-columns:1fr 1fr}.item .acts{grid-column:1/-1}h1{font-size:22px}}
+.sub{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:600;margin:14px 0 4px}
+.chips{display:flex;gap:14px;flex-wrap:wrap}
+.chips label{flex-direction:row;align-items:center;gap:6px;color:var(--ink)}
+.chips input{width:auto}
+.login{max-width:420px;display:flex;flex-direction:column;gap:12px}
+</style>
+</head><body>
+<div class="wrap" id="root">
+  <header>
+    <div>
+      <div class="inst">Universidad Nacional Experimental de los Llanos Centrales Rómulo Gallegos · Decanato de Postgrado</div>
+      <h1>Control de pagos de postgrado en Gestión Pública</h1>
+    </div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+  </header>
+  <main id="main"><div class="card muted">Cargando…</div></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* ======= CONFIGURACIÓN: pega aquí los dos datos de tu proyecto de Supabase ======= */
+var SUPABASE_URL='https://uhpdbbqeubikryeeavml.supabase.co';
+var SUPABASE_ANON_KEY='sb_publishable_05wB7mTHY208AdMf_EdTNg_siFZnDLR';
+var ADMIN_EMAIL='gbarbella1975@gmail.com'; /* el correo con el que creaste al administrador; solo se pide la clave */
+/* ================================================================================ */
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var TRIMS=['II','III'];
+var CONC={mat:'Inscripción matrícula',gas:'Gastos administrativos'};
+var BANCOS=['Venezuela','Banesco','Mercantil','Provincial','Bicentenario','Banco del Tesoro','Exterior','BNC','Banplus','Banfanb','Bancaribe','Otro'];
+var sb=null;
+var S={view:'mia',loading:true,err:'',admin:false,ci:null,alumno:null,cand:null,candName:'',candRow:null,
+  misItems:[],roster:[],items:[],trim:'II',q:'',estadoF:'todos',open:null,busy:false,loginErr:''};
+
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
+function fmtDate(d){if(!d)return '';var p=String(d).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:d}
+function fmtMoney(n){return Number(n||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function parseMonto(v){
+  var s=String(v).trim().replace(/\s|Bs\.?/gi,'');if(!s)return NaN;
+  if(s.indexOf(',')>-1){s=s.replace(/\./g,'').replace(',','.')}
+  else if((s.match(/\./g)||[]).length>1){s=s.replace(/\./g,'')}
+  var n=Number(s);return isFinite(n)?Math.round(n*100)/100:NaN;
+}
+function pillFor(e){
+  if(e==='Verificado')return '<span class="pill good">Verificado</span>';
+  if(e==='Observado')return '<span class="pill bad">Observado</span>';
+  return '<span class="pill warn">En revisión</span>';
+}
+function setMsg(type,text){var m=$('#msg');if(m){m.className='msg '+type;m.textContent=text;m.hidden=false}}
+function norm(r){return {id:r.id,ci:r.ci,trim:r.trimestre,conc:r.concepto,fecha:r.fecha,banco:r.banco,ref:r.ref,monto:Number(r.monto),estado:r.estado,obs:r.obs||'',origen:r.origen}}
+function errText(e,def){var m=(e&&e.message)||'';return /duplic|ya está cargada|futura|no registrada/i.test(m)?m:def}
+
+/* ---------- arranque ---------- */
+async function boot(){
+  try{
+    if(!window.supabase||/PEGA_AQUI/.test(SUPABASE_URL)){S.err='config';return}
+    sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    var ses=await sb.auth.getSession();
+    S.admin=!!(ses.data&&ses.data.session);
+    var ci=ls('pp_ci');
+    if(ci){await abrirAlumno(ci,true)}
+    if(location.hash==='#admin')S.view='admin';
+    if(S.admin&&S.view==='admin')await cargarAdmin();
+  }catch(e){S.err='fail'}
+  finally{S.loading=false;render()}
+}
+async function abrirAlumno(ci,silent){
+  var r=await sb.rpc('buscar_alumno',{p_ci:ci});
+  if(r.error||!r.data||!r.data.length){if(silent)ls('pp_ci',null);return false}
+  S.ci=ci;S.alumno=r.data[0];await cargarMios();return true;
+}
+async function cargarMios(){
+  var r=await sb.rpc('mis_pagos',{p_ci:S.ci});
+  S.misItems=r.error?[]:(r.data||[]).map(norm);
+}
+async function cargarAdmin(){
+  var a=await sb.from('roster').select('*').order('nro');
+  var b=await sb.from('pagos').select('*').order('fecha');
+  if(a.error||b.error)throw new Error('admin');
+  S.roster=a.data||[];S.items=(b.data||[]).map(norm);
+}
+
+/* ---------- formulario ---------- */
+function formHtml(p,fixed){
+  return '<form id="'+p+'form" class="grid" novalidate>'+
+   (fixed?'<input type="hidden" id="'+p+'trim" value="'+fixed+'">':'<label>Trimestre<select id="'+p+'trim">'+TRIMS.map(function(t){return '<option value="'+t+'">'+t+' Trimestre</option>'}).join('')+'</select></label>')+
+   '<label>Concepto<select id="'+p+'conc"><option value="mat">'+CONC.mat+'</option><option value="gas">'+CONC.gas+'</option></select></label>'+
+   '<label>Fecha del depósito<input id="'+p+'fecha" type="date" max="'+today()+'" value="'+today()+'"></label>'+
+   '<label>Banco emisor<input id="'+p+'banco" list="bancos" value="Venezuela" autocomplete="off"></label>'+
+   '<label>Referencia (últimos 6 dígitos)<input id="'+p+'ref" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off"></label>'+
+   '<label>Monto en bolívares<input id="'+p+'monto" inputmode="decimal" placeholder="46619,34" autocomplete="off"></label>'+
+   '<div style="display:flex;align-items:flex-end"><button class="btn" type="submit" id="'+p+'go">Agregar pago</button></div>'+
+   '</form><div class="hint" style="margin-top:6px">Puedes agregar varias referencias. Escribe el monto con coma para los decimales.</div>';
+}
+function readForm(p,existing){
+  var g=function(id){return $('#'+p+id).value.trim()};
+  var ref=g('ref').replace(/\D/g,''),monto=parseMonto(g('monto')),banco=g('banco'),fecha=g('fecha');
+  if(!fecha)return {err:'Indica la fecha del depósito.'};
+  if(fecha>today())return {err:'La fecha no puede ser futura.'};
+  if(!banco)return {err:'Indica el banco emisor.'};
+  if(ref.length!==6)return {err:'La referencia debe tener exactamente 6 dígitos.'};
+  if(!(monto>0))return {err:'Escribe un monto válido, por ejemplo 46619,34.'};
+  if((existing||[]).some(function(x){return x.ref===ref&&x.monto===monto&&String(x.banco).toLowerCase()===banco.toLowerCase()}))return {err:'Esa referencia con ese monto ya está cargada.'};
+  return {v:{trimestre:g('trim'),concepto:g('conc'),fecha:fecha,banco:banco,ref:ref,monto:monto}};
+}
+
+/* ---------- vista del alumno ---------- */
+function renderMine(){
+  var h='<div id="msg" class="msg info" hidden></div>';
+  if(!S.ci){
+    h+='<div class="card"><h2>Identifícate con tu cédula</h2><p class="muted small">Escribe tu cédula de identidad, solo números. Verás tu nombre tal como está en la lista del postgrado.</p>'+
+      '<form id="cform" class="row" novalidate><label>Cédula de identidad<input id="cci" inputmode="numeric" placeholder="12345678" value="'+esc(S.cand||'')+'"></label><div class="fit"><button class="btn" type="submit">Buscar</button></div></form>';
+    if(S.cand&&S.candName)h+='<div class="msg good" style="margin-top:12px">'+esc(S.candName)+' <button class="btn sm" id="confirmci" style="margin-left:10px">Soy yo, continuar</button></div>';
+    else if(S.cand&&S.candName===null)h+='<div class="msg bad" style="margin-top:12px">Esa cédula no aparece en la lista. Revisa el número o consulta con la coordinación.</div>';
+    return h+'</div>';
+  }
+  var r=S.alumno,exo=r.exo||{};
+  h+='<div class="card row" style="align-items:center"><div><h2>'+esc(r.nombres+' '+r.apellidos)+'</h2><div class="muted small">Cédula '+esc(S.ci)+'</div></div><div class="fit"><button class="btn ghost sm" data-act="salir">No soy yo</button></div></div>';
+  TRIMS.forEach(function(t){
+    var list=S.misItems.filter(function(i){return i.trim===t});
+    var tot=list.reduce(function(a,i){return a+i.monto},0);
+    h+='<div class="card"><h2>'+t+' Trimestre</h2><p class="muted small" style="margin:0 0 12px">Carga aquí cada depósito del '+t+' trimestre. Puedes agregar tantas referencias como necesites, para matrícula y para gastos administrativos.</p>'+formHtml('m'+t,t);
+    h+='<div class="sub"><span>Pagos cargados en el '+t+' trimestre</span><span class="muted" style="font-weight:400">'+list.length+' referencia'+(list.length===1?'':'s')+' · Bs. '+fmtMoney(tot)+'</span></div>';
+    ['mat','gas'].forEach(function(c){if(exo[t+'_'+c])h+='<div class="small muted">'+CONC[c]+': '+esc(exo[t+'_'+c])+'</div>'});
+    if(!list.length)h+='<div class="muted small" style="padding:8px 0">Todavía no hay pagos cargados en este trimestre.</div>';
+    else h+='<div class="items">'+list.map(function(i){
+      var own=i.origen==='alumno'&&i.estado==='Pendiente';
+      return '<div class="item"><div><b>'+esc(CONC[i.conc]||i.conc)+'</b><div class="muted small">'+fmtDate(i.fecha)+' · '+esc(i.banco)+'</div></div>'+
+        '<div class="small">Referencia '+esc(i.ref)+(i.origen!=='alumno'?'<div class="muted">Registrado por administración</div>':'')+'</div><div style="font-variant-numeric:tabular-nums">Bs. '+fmtMoney(i.monto)+'</div>'+
+        '<div class="acts">'+pillFor(i.estado)+(own?' <button class="btn danger sm" data-act="mdel" data-id="'+esc(i.id)+'">Eliminar</button>':'')+'</div>'+
+        (i.estado==='Observado'&&i.obs?'<div class="small" style="grid-column:1/-1;color:var(--bad)">Observación: '+esc(i.obs)+'</div>':'')+'</div>';
+    }).join('')+'</div>';
+    h+='</div>';
+  });
+  return h;
+}
+async function findCi(ci){
+  S.cand=ci;S.candName='';
+  var r=await sb.rpc('buscar_alumno',{p_ci:ci});
+  if(!r.error&&r.data&&r.data.length){S.candRow=r.data[0];S.candName=r.data[0].nombres+' '+r.data[0].apellidos}else S.candName=null;
+  render();
+}
+async function confirmCi(){
+  S.busy=true;ls('pp_ci',S.cand);
+  await abrirAlumno(S.cand,false);S.busy=false;render();
+}
+async function addMine(p){
+  var r=readForm(p,S.misItems);if(r.err)return setMsg('bad',r.err);
+  $('#'+p+'go').disabled=true;
+  var res=await sb.rpc('cargar_pago',Object.assign({p_ci:S.ci},{p_trimestre:r.v.trimestre,p_concepto:r.v.concepto,p_fecha:r.v.fecha,p_banco:r.v.banco,p_ref:r.v.ref,p_monto:r.v.monto}));
+  if(res.error){$('#'+p+'go').disabled=false;return setMsg('bad',errText(res.error,'No se pudo guardar el pago. Vuelve a intentar.'))}
+  await cargarMios();render();setMsg('good','Pago agregado. Queda en revisión por la administración.');
+}
+async function delMine(id){
+  var r=await sb.rpc('eliminar_pago',{p_ci:S.ci,p_id:id});
+  if(r.error)return setMsg('bad','No se pudo eliminar.');
+  await cargarMios();render();
+}
+
+/* ---------- administración ---------- */
+function loginHtml(){
+  return '<div class="card login"><h2>Acceso de administración</h2><form id="lform" class="login" novalidate>'+
+    '<label>Clave de administración<input id="lpass" type="password" autocomplete="current-password"></label>'+
+    (S.loginErr?'<div class="msg bad">'+esc(S.loginErr)+'</div>':'')+
+    '<div class="row"><button class="btn" type="submit">Entrar</button><button class="btn ghost" type="button" data-act="tab" data-v="mia">Volver a la carga de pagos</button></div></form></div>';
+}
+function dupMap(items){var m={};items.forEach(function(it){var k=[it.banco,it.ref,it.monto].join('|').toLowerCase();m[k]=(m[k]||0)+1});return m}
+function isDup(it,m){return m[[it.banco,it.ref,it.monto].join('|').toLowerCase()]>1}
+function statusFor(st,t){
+  var mine=S.items.filter(function(i){return i.ci===st.ci&&i.trim===t});
+  var exoM=(st.exo||{})[t+'_mat'],exoG=(st.exo||{})[t+'_gas'];
+  if(!mine.length)return (exoM&&exoG)?'Exonerado':(exoM||exoG)?'Parcial':'Sin carga';
+  if(mine.some(function(i){return i.estado==='Observado'}))return 'Observado';
+  if(mine.some(function(i){return i.estado==='Pendiente'}))return 'Por verificar';
+  return 'Verificado';
+}
+function renderAdmin(){
+  if(!S.admin)return loginHtml();
+  return '<div id="msg" class="msg info" hidden></div><div id="tiles" class="tiles"></div>'+
+  '<div class="card"><div class="row">'+
+    '<label>Trimestre<select id="ftrim">'+TRIMS.map(function(t){return '<option value="'+t+'"'+(S.trim===t?' selected':'')+'>'+t+' Trimestre</option>'}).join('')+'</select></label>'+
+    '<label>Estado<select id="festado">'+['todos','Sin carga','Por verificar','Observado','Verificado','Exonerado'].map(function(e){return '<option value="'+e+'"'+(S.estadoF===e?' selected':'')+'>'+(e==='todos'?'Todos':e)+'</option>'}).join('')+'</select></label>'+
+    '<label style="flex:2 1 220px">Buscar por nombre o cédula<input id="fq" value="'+esc(S.q)+'" placeholder="Escribe para filtrar"></label>'+
+    '<div class="fit"><button class="btn ghost" data-act="refresh">Actualizar</button></div>'+
+    '<div class="fit"><button class="btn" id="xlsx">Descargar Excel</button></div>'+
+    '<div class="fit"><button class="btn ghost" data-act="logout">Salir</button></div></div></div>'+
+  '<div class="card" style="padding:0"><div class="scroll" id="list"></div></div>';
+}
+function renderAdminData(){
+  var items=S.items,dm=dupMap(items),sts=S.roster,t=S.trim;
+  var tiles=$('#tiles'),list=$('#list');if(!tiles||!list)return;
+  var con=new Set(items.map(function(i){return i.ci}));
+  var tot=items.filter(function(i){return i.trim===t}).reduce(function(s,i){return s+i.monto},0);
+  tiles.innerHTML='<div class="tile"><b>'+sts.length+'</b><span>alumnos en la lista</span></div>'+
+    '<div class="tile"><b>'+sts.filter(function(s){return con.has(s.ci)}).length+'</b><span>con pagos cargados</span></div>'+
+    '<div class="tile"><b>'+items.filter(function(i){return i.estado==='Pendiente'}).length+'</b><span>referencias por verificar</span></div>'+
+    '<div class="tile"><b>Bs. '+fmtMoney(tot)+'</b><span>total cargado en el '+t+' trimestre</span></div>';
+  var q=S.q.trim().toLowerCase();
+  var rows=sts.filter(function(s){
+    if(q&&(s.nombres+' '+s.apellidos+' '+s.ci).toLowerCase().indexOf(q)<0)return false;
+    return S.estadoF==='todos'||statusFor(s,t)===S.estadoF;
+  });
+  var pc={'Sin carga':'neutral','Por verificar':'warn','Observado':'bad','Verificado':'good','Exonerado':'neutral','Parcial':'warn'};
+  var h='<table><thead><tr><th>Nro</th><th>Alumno</th><th>Cédula</th><th class="num">Matrícula</th><th class="num">Gastos</th><th>Estado</th></tr></thead><tbody>';
+  if(!rows.length)h+='<tr><td colspan="6" class="muted">Ningún alumno coincide con el filtro.</td></tr>';
+  rows.forEach(function(s){
+    var cell=function(c){
+      var l=items.filter(function(i){return i.ci===s.ci&&i.trim===t&&i.conc===c});
+      var ex=(s.exo||{})[t+'_'+c];
+      if(!l.length)return ex?'<span class="muted">'+esc(ex)+'</span>':'<span class="muted">—</span>';
+      return l.length+' · Bs. '+fmtMoney(l.reduce(function(a,i){return a+i.monto},0));
+    };
+    var st=statusFor(s,t);
+    h+='<tr class="click" data-act="open" data-ci="'+esc(s.ci)+'"><td>'+(s.nro||'')+'</td><td>'+esc(s.apellidos+' '+s.nombres)+'</td><td>'+esc(s.ci)+'</td><td class="num">'+cell('mat')+'</td><td class="num">'+cell('gas')+'</td><td><span class="pill '+(pc[st]||'neutral')+'">'+st+'</span></td></tr>';
+    if(S.open===s.ci)h+='<tr class="detail"><td colspan="6">'+detailHtml(s,dm)+'</td></tr>';
+  });
+  list.innerHTML=h+'</tbody></table>';
+}
+function detailHtml(s,dm){
+  var mine=S.items.filter(function(i){return i.ci===s.ci}).sort(function(a,b){return (a.trim+a.conc+a.fecha)<(b.trim+b.conc+b.fecha)?-1:1});
+  var h='<h3>'+esc(s.apellidos+' '+s.nombres)+' · Cédula '+esc(s.ci)+'</h3>';
+  if(!mine.length)h+='<div class="muted small">Sin referencias cargadas.</div>';
+  else h+='<div class="items">'+mine.map(function(i){
+    return '<div class="item"><div><b>'+i.trim+' · '+esc(CONC[i.conc]||i.conc)+'</b><div class="muted small">'+fmtDate(i.fecha)+' · '+esc(i.banco)+'</div></div>'+
+      '<div class="small">Referencia '+esc(i.ref)+(isDup(i,dm)?' <span class="pill bad">Repetida</span>':'')+'<div class="muted">'+(i.origen==='alumno'?'Cargado por el alumno':'Cargado por administración')+'</div></div>'+
+      '<div style="font-variant-numeric:tabular-nums">Bs. '+fmtMoney(i.monto)+'<div>'+pillFor(i.estado)+'</div></div>'+
+      '<div class="acts"><button class="btn sm" data-act="ver" data-id="'+esc(i.id)+'">Verificar</button>'+
+      '<button class="btn ghost sm" data-act="obs" data-id="'+esc(i.id)+'">Observar</button>'+
+      '<button class="btn danger sm" data-act="del" data-id="'+esc(i.id)+'">Eliminar</button></div>'+
+      (i.obs?'<div class="small" style="grid-column:1/-1">Observación: '+esc(i.obs)+'</div>':'')+'</div>';
+  }).join('')+'</div>';
+  h+='<label style="margin-top:10px;max-width:420px">Motivo (necesario para observar)<input id="obsnote" placeholder="Ejemplo: la referencia no coincide con el banco"></label>';
+  h+='<h3 style="margin-top:16px">Exoneraciones</h3><div class="chips">'+TRIMS.map(function(t){return ['mat','gas'].map(function(c){
+    return '<label><input type="checkbox" data-act="exo" data-key="'+t+'_'+c+'"'+((s.exo||{})[t+'_'+c]?' checked':'')+'> '+t+' · '+CONC[c]+'</label>'}).join('')}).join('')+'</div>';
+  h+='<h3 style="margin-top:16px">Agregar un pago a nombre del alumno</h3>'+formHtml('a');
+  return h;
+}
+async function refreshAdmin(msg){
+  try{await cargarAdmin();renderAdminData();if(msg)setMsg('good',msg)}catch(e){setMsg('bad','No se pudieron leer los datos. Vuelve a intentar.')}
+}
+async function adminAction(act,id){
+  var r;
+  if(act==='ver')r=await sb.from('pagos').update({estado:'Verificado',obs:''}).eq('id',id);
+  else if(act==='del')r=await sb.from('pagos').delete().eq('id',id);
+  else{
+    var n=(($('#obsnote')||{}).value||'').trim();
+    if(!n)return setMsg('bad','Escribe el motivo antes de observar la referencia.');
+    r=await sb.from('pagos').update({estado:'Observado',obs:n}).eq('id',id);
+  }
+  if(r.error)return setMsg('bad','No se pudo guardar el cambio.');
+  await refreshAdmin();
+}
+async function adminAdd(){
+  var ci=S.open;if(!ci)return;
+  var r=readForm('a',S.items.filter(function(i){return i.ci===ci}));if(r.err)return setMsg('bad',r.err);
+  var v=r.v;v.ci=ci;v.estado='Verificado';v.origen='admin';
+  var res=await sb.from('pagos').insert(v);
+  if(res.error)return setMsg('bad','No se pudo agregar el pago.');
+  await refreshAdmin('Pago agregado y marcado como verificado.');
+}
+async function toggleExo(ci,key,on){
+  var s=S.roster.find(function(x){return x.ci===ci});if(!s)return;
+  var exo=Object.assign({},s.exo||{});if(on)exo[key]='EXONERADO';else delete exo[key];
+  var r=await sb.from('roster').update({exo:exo}).eq('ci',ci);
+  if(r.error)return setMsg('bad','No se pudo guardar la exoneración.');
+  s.exo=exo;renderAdminData();
+}
+
+/* ---------- Excel ---------- */
+function exportXlsx(){
+  var X=window.XLSX;if(!X)return setMsg('bad','La herramienta de Excel no cargó. Recarga la página.');
+  var items=S.items,dm=dupMap(items),sts=S.roster,wb=X.utils.book_new();
+  var head=['REPÚBLICA BOLIVARIANA DE VENEZUELA','MINISTERIO DEL PODER POPULAR PARA LA EDUCACION UNIVERSITARIA','UNIVERSIDAD NACIONAL EXPERIMENTAL DE LOS LLANOS CENTRALES "RÓMULO GALLEGOS"','DECANATO DE POSTGRADO','DIRECCIÓN DE ADMINISTRACIÓN','PROGRAMA DE ESTUDIOS DE POSTGRADO: GESTIÓN PÚBLICA','COORDINADOR DEL PROGRAMA: DR. RUBEN SILVERIO'];
+  TRIMS.forEach(function(t){
+    var aoa=head.map(function(x){return [x]});
+    aoa.push(['TRIMESTRE A CURSAR: INSCRIPCIÓN '+t+' TRIMESTRE']);aoa.push(['CONTROL REGISTRO DE PAGOS']);aoa.push([]);
+    var g=aoa.length;aoa.push(['','','','','INSCRIPCIÓN MATRÍCULA','','','','GASTOS ADMINISTRATIVOS']);
+    aoa.push(['Nro.','APELLIDO (S)','NOMBRE (S)','C.I.','FECHA','BANCO EMISOR','NRO REFERENCIA (ÚLTIMOS SEIS DÍGITOS)','MONTO','FECHA','BANCO EMISOR','NRO REFERENCIA (ÚLTIMOS SEIS DÍGITOS)','MONTO','OBSERVACIÓN','ESTADO']);
+    var byCi=function(ci,c){return items.filter(function(i){return i.ci===ci&&i.trim===t&&i.conc===c}).sort(function(a,b){return a.fecha<b.fecha?-1:1})};
+    sts.forEach(function(s){
+      var m=byCi(s.ci,'mat'),q=byCi(s.ci,'gas'),n=Math.max(m.length,q.length,1),exo=s.exo||{};
+      for(var k=0;k<n;k++){
+        var a=m[k],b=q[k],pr=[a,b].filter(Boolean);
+        var obs=pr.map(function(i){return i.obs}).filter(Boolean).join(' / ');
+        var est=pr.some(function(i){return i.estado==='Observado'})?'OBSERVADO':pr.some(function(i){return i.estado==='Pendiente'})?'POR VERIFICAR':pr.length?'VERIFICADO':'';
+        aoa.push([k===0?s.nro:'',s.apellidos,s.nombres,s.ci,
+          a?fmtDate(a.fecha):(k===0&&exo[t+'_mat']?exo[t+'_mat']:''),a?a.banco:'',a?a.ref:'',a?a.monto:'',
+          b?fmtDate(b.fecha):(k===0&&exo[t+'_gas']?exo[t+'_gas']:''),b?b.banco:'',b?b.ref:'',b?b.monto:'',obs,est]);
+      }
+    });
+    var ws=X.utils.aoa_to_sheet(aoa);
+    ws['!merges']=[{s:{r:g,c:4},e:{r:g,c:7}},{s:{r:g,c:8},e:{r:g,c:11}}];
+    ws['!cols']=[{wch:6},{wch:26},{wch:26},{wch:12},{wch:12},{wch:14},{wch:16},{wch:14},{wch:12},{wch:14},{wch:16},{wch:14},{wch:30},{wch:16}];
+    X.utils.book_append_sheet(wb,ws,t+' TRIMESTRE');
+  });
+  var d=[['Nro','Apellidos','Nombres','Cédula','Trimestre','Concepto','Fecha','Banco','Referencia','Monto (Bs.)','Estado','Observación','Cargado por','Repetida']];
+  var meta=function(ci){return S.roster.find(function(x){return x.ci===ci})||{}};
+  items.slice().sort(function(a,b){return ((meta(a.ci).nro||9999)-(meta(b.ci).nro||9999))||(a.trim+a.fecha<b.trim+b.fecha?-1:1)}).forEach(function(i){
+    var m=meta(i.ci);d.push([m.nro||'',m.apellidos||'',m.nombres||'',i.ci,i.trim,CONC[i.conc]||i.conc,fmtDate(i.fecha),i.banco,i.ref,i.monto,i.estado,i.obs||'',i.origen==='alumno'?'Alumno':'Administración',isDup(i,dm)?'SÍ':'']);
+  });
+  var wd=X.utils.aoa_to_sheet(d);wd['!cols']=[{wch:6},{wch:24},{wch:24},{wch:12},{wch:10},{wch:24},{wch:12},{wch:14},{wch:12},{wch:14},{wch:12},{wch:30},{wch:14},{wch:10}];
+  X.utils.book_append_sheet(wb,wd,'Detalle');
+  var rs=[['Trimestre','Concepto','Referencias','Total (Bs.)']];
+  TRIMS.forEach(function(t){['mat','gas'].forEach(function(c){
+    var r=rs.length+1;
+    rs.push([t,CONC[c],{t:'n',f:'COUNTIFS(Detalle!$E:$E,A'+r+',Detalle!$F:$F,B'+r+')'},{t:'n',f:'SUMIFS(Detalle!$J:$J,Detalle!$E:$E,A'+r+',Detalle!$F:$F,B'+r+')'}]);
+  })});
+  var wr=X.utils.aoa_to_sheet(rs);wr['!cols']=[{wch:12},{wch:26},{wch:14},{wch:18}];
+  X.utils.book_append_sheet(wb,wr,'Resumen');
+  X.writeFile(wb,'Libro administrativo pagos Gestión Pública '+today()+'.xlsx');
+  setMsg('good','Excel generado con las hojas II TRIMESTRE, III TRIMESTRE, Detalle y Resumen.');
+}
+
+/* ---------- render principal ---------- */
+function render(){
+  var tabs=$('#tabs'),main=$('#main');
+  tabs.innerHTML=(!S.loading&&!S.err&&S.admin)?
+    ['mia:Vista del alumno','admin:Administración'].map(function(x){var p=x.split(':');return '<button class="tab" role="tab" data-act="tab" data-v="'+p[0]+'" aria-selected="'+(S.view===p[0])+'">'+p[1]+'</button>'}).join(''):'';
+  if(S.loading){main.innerHTML='<div class="card muted">Cargando…</div>';return}
+  if(S.err){
+    main.innerHTML='<div class="card"><h2>'+(S.err==='config'?'Falta configurar la conexión':'No se pudo abrir el registro')+'</h2><p class="muted">'+(S.err==='config'?'Pega la URL y la clave pública de Supabase al inicio del archivo index.html.':'La conexión falló. Recarga la página.')+'</p></div>';return}
+  main.innerHTML='<datalist id="bancos">'+BANCOS.map(function(b){return '<option value="'+esc(b)+'">'}).join('')+'</datalist>'+(S.view==='admin'?renderAdmin():renderMine())+(S.admin||S.view==='admin'?'':'<div class="small muted" style="text-align:center;margin-top:8px"><a href="#admin" data-act="goadmin" style="color:var(--muted)">Acceso de administración</a></div>');
+  if(S.view==='admin'&&S.admin)renderAdminData();
+}
+
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-act],#xlsx,#confirmci');if(!t)return;
+  var act=t.dataset.act||t.id;
+  if(act==='tab'){S.view=t.dataset.v;if(S.view==='admin'&&S.admin){cargarAdmin().then(render).catch(render)}else render()}
+  else if(act==='goadmin'){e.preventDefault();S.view='admin';render()}
+  else if(act==='xlsx')exportXlsx();
+  else if(act==='confirmci')confirmCi();
+  else if(act==='salir'){ls('pp_ci',null);S.ci=null;S.alumno=null;S.cand=null;S.candName='';S.misItems=[];render()}
+  else if(act==='refresh')refreshAdmin('Datos actualizados.');
+  else if(act==='logout'){sb.auth.signOut().then(function(){S.admin=false;S.view='mia';S.roster=[];S.items=[];render()})}
+  else if(act==='open'){S.open=(S.open===t.dataset.ci)?null:t.dataset.ci;renderAdminData()}
+  else if(act==='ver'||act==='obs'||act==='del'){
+    if(act==='del'&&t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Confirmar';return}
+    adminAction(act,t.dataset.id);
+  }
+  else if(act==='mdel'){
+    if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Confirmar';return}
+    delMine(t.dataset.id);
+  }
+});
+document.addEventListener('submit',function(e){
+  e.preventDefault();
+  var id=e.target.id;
+  var mm=/^m(II|III)form$/.exec(id);
+  if(mm)addMine('m'+mm[1]);
+  else if(id==='aform')adminAdd();
+  else if(id==='cform'){var v=$('#cci').value.replace(/\D/g,'');if(v)findCi(v)}
+  else if(id==='lform'){
+    sb.auth.signInWithPassword({email:ADMIN_EMAIL,password:$('#lpass').value}).then(function(r){
+      if(r.error){S.loginErr='Clave incorrecta.';render();return}
+      S.admin=true;S.loginErr='';return cargarAdmin().then(render);
+    }).catch(function(){S.loginErr='No se pudo entrar. Vuelve a intentar.';render()});
+  }
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.id==='ftrim'){S.trim=t.value;renderAdminData()}
+  else if(t.id==='festado'){S.estadoF=t.value;renderAdminData()}
+  else if(t.dataset&&t.dataset.act==='exo')toggleExo(S.open,t.dataset.key,t.checked);
+});
+document.addEventListener('input',function(e){if(e.target.id==='fq'){S.q=e.target.value;renderAdminData()}});
+render();boot();
+})();
+</script>
+</body></html>
