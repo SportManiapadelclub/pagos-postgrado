@@ -414,6 +414,7 @@ async function delSoporteMine(id){
 function loginHtml(){
   return '<div class="card login"><h2>Acceso de administración</h2><form id="lform" class="login" novalidate>'+
     '<label>Clave de administración<input id="lpass" type="password" autocomplete="current-password"></label>'+
+    '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;cursor:pointer"><input type="checkbox" id="showpass" style="width:auto"> Mostrar la clave</label>'+
     (S.loginErr?'<div class="msg bad">'+esc(S.loginErr)+'</div>':'')+
     '<div class="row"><button class="btn" type="submit">Entrar</button><button class="btn ghost" type="button" data-act="tab" data-v="mia">Volver a la carga de pagos</button></div></form></div>';
 }
@@ -655,6 +656,7 @@ document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='attachinp'){attachFile(t.files[0])}
   else if(t.id==='ftrim'){S.trim=t.value;renderAdminData()}
+  else if(t.id==='showpass'){var lp=$('#lpass');if(lp)lp.type=t.checked?'text':'password'}
   else if(t.id==='fsort'){S.sort=t.value;renderAdminData()}
   else if(t.id==='festado'){S.estadoF=t.value;renderAdminData()}
   else if(t.dataset&&t.dataset.act==='exo')toggleExo(S.open,t.dataset.key,t.checked);
