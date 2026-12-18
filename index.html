@@ -125,7 +125,7 @@ var CONC={mat:'Inscripción matrícula',gas:'Gastos administrativos'};
 var BANCOS=['Venezuela','Banesco','Mercantil','Provincial','Bicentenario','Banco del Tesoro','Exterior','BNC','Banplus','Banfanb','Bancaribe','Otro'];
 var sb=null;
 var S={view:'mia',loading:true,err:'',admin:false,ci:null,alumno:null,cand:null,candName:'',candRow:null,
-  misItems:[],misSop:[],editId:null,attachId:null,sops:[],roster:[],items:[],trim:'II',q:'',estadoF:'todos',open:null,busy:false,loginErr:''};
+  sort:'ci',misItems:[],misSop:[],editId:null,attachId:null,sops:[],roster:[],items:[],trim:'II',q:'',estadoF:'todos',open:null,busy:false,loginErr:''};
 
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
 function fmtDate(d){if(!d)return '';var p=String(d).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:d}
@@ -415,6 +415,7 @@ function renderAdmin(){
   '<div class="card"><div class="row">'+
     '<label>Trimestre<select id="ftrim">'+TRIMS.map(function(t){return '<option value="'+t+'"'+(S.trim===t?' selected':'')+'>'+t+' Trimestre</option>'}).join('')+'</select></label>'+
     '<label>Estado<select id="festado">'+['todos','Sin carga','Por verificar','Observado','Verificado','Exonerado'].map(function(e){return '<option value="'+e+'"'+(S.estadoF===e?' selected':'')+'>'+(e==='todos'?'Todos':e)+'</option>'}).join('')+'</select></label>'+
+    '<label>Ordenar por<select id="fsort">'+[['ci','Cédula (menor a mayor)'],['ape','Apellido (A a Z)'],['nro','Número del libro']].map(function(o){return '<option value="'+o[0]+'"'+(S.sort===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
     '<label style="flex:2 1 220px">Buscar por nombre o cédula<input id="fq" value="'+esc(S.q)+'" placeholder="Escribe para filtrar"></label>'+
     '<div class="fit"><button class="btn ghost" data-act="refresh">Actualizar</button></div>'+
     '<div class="fit"><button class="btn" id="xlsx">Descargar Excel</button></div>'+
@@ -436,6 +437,11 @@ function renderAdminData(){
   var rows=sts.filter(function(s){
     if(q&&(s.nombres+' '+s.apellidos+' '+s.ci).toLowerCase().indexOf(q)<0)return false;
     return S.estadoF==='todos'||statusFor(s,t)===S.estadoF;
+  });
+  rows=rows.slice().sort(function(a,b){
+    if(S.sort==='ape')return (a.apellidos+' '+a.nombres).localeCompare(b.apellidos+' '+b.nombres,'es');
+    if(S.sort==='nro')return (a.nro||9999)-(b.nro||9999);
+    return (parseInt(a.ci,10)||0)-(parseInt(b.ci,10)||0);
   });
   var pc={'Sin carga':'neutral','Por verificar':'warn','Observado':'bad','Verificado':'good','Exonerado':'neutral','Parcial':'warn'};
   var h='<table><thead><tr><th>Nro</th><th>Alumno</th><th>Cédula</th><th class="num">Matrícula</th><th class="num">Gastos</th><th>Estado</th></tr></thead><tbody>';
@@ -627,6 +633,7 @@ document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='attachinp'){attachFile(t.files[0])}
   else if(t.id==='ftrim'){S.trim=t.value;renderAdminData()}
+  else if(t.id==='fsort'){S.sort=t.value;renderAdminData()}
   else if(t.id==='festado'){S.estadoF=t.value;renderAdminData()}
   else if(t.dataset&&t.dataset.act==='exo')toggleExo(S.open,t.dataset.key,t.checked);
 });
