@@ -295,9 +295,15 @@ function itemHtml(i){
 function renderMine(){
   var h='<div id="msg" class="msg info" hidden></div><input type="file" id="attachinp" hidden accept="image/*,application/pdf">';
   if(!S.ci){
-    h+='<div class="card"><h2>Identifícate con tu cédula</h2><p class="muted small">Escribe tu cédula de identidad, solo números. Verás tu nombre tal como está en la lista del postgrado.</p>'+
-      '<form id="cform" class="row" novalidate><label>Cédula de identidad<input id="cci" inputmode="numeric" placeholder="12345678" value="'+esc(S.cand||'')+'"></label><div class="fit"><button class="btn" type="submit">Buscar</button></div></form>';
+    h+='<div class="card"><h2>Identifícate con tu cédula</h2><p class="muted small">Escribe tu cédula, o tu nombre o apellido. Verás tu nombre tal como está en la lista del postgrado.</p>'+
+      '<form id="cform" class="row" novalidate><label>Cédula, nombre o apellido<input id="cci" placeholder="Ejemplo 12345678 o Pérez Ana" autocomplete="off" value="'+esc(S.qtext||'')+'"></label><div class="fit"><button class="btn" type="submit">Buscar</button></div></form>';
     if(S.cand&&S.candName)h+='<div class="msg good" style="margin-top:12px">'+esc(S.candName)+' <button class="btn sm" id="confirmci" style="margin-left:10px">Soy yo, continuar</button></div>';
+    else if(S.cands&&S.cands.length){
+      h+='<div style="margin-top:12px" class="small muted">Elige tu nombre en la lista:</div><div class="items">'+S.cands.map(function(c){
+        return '<div class="item"><div><b>'+esc(c.apellidos+' '+c.nombres)+'</b><div class="muted small">Cédula terminada en '+esc(String(c.ci).slice(-3))+'</div></div><div></div><div></div><div class="acts"><button class="btn sm" data-act="pick" data-ci="'+esc(c.ci)+'">Soy yo</button></div></div>';
+      }).join('')+'</div>';
+    }
+    else if(S.qtext&&S.cands&&!S.cands.length&&S.candName===null)h+='<div class="msg bad" style="margin-top:12px">No encontramos a nadie con ese dato. Prueba con tu cédula o con otro apellido. Si no apareces, consulta con la coordinación.</div>';
     else if(S.cand&&S.candName===null)h+='<div class="msg bad" style="margin-top:12px">Esa cédula no aparece en la lista. Revisa el número o consulta con la coordinación.</div>';
     return h+'</div>';
   }
@@ -324,7 +330,19 @@ function renderMine(){
   });
   return h;
 }
+async function findText(q){
+  S.qtext=q;S.cand=null;S.candName='';S.cands=null;
+  var r=await sb.rpc('buscar_texto',{p_q:q});
+  S.cands=(r.error||!r.data)?[]:r.data;
+  if(!S.cands.length)S.candName=null;
+  render();
+}
+async function pickCi(ci){
+  var c=(S.cands||[]).find(function(x){return x.ci===ci});if(!c)return;
+  S.cand=ci;S.candName=c.nombres+' '+c.apellidos;S.cands=null;render();
+}
 async function findCi(ci){
+  S.cands=null;
   S.cand=ci;S.candName='';
   var r=await sb.rpc('buscar_alumno',{p_ci:ci});
   if(!r.error&&r.data&&r.data.length){S.candRow=r.data[0];S.candName=r.data[0].nombres+' '+r.data[0].apellidos}else S.candName=null;
@@ -433,9 +451,10 @@ function renderAdminData(){
     '<div class="tile"><b>'+items.filter(function(i){return !i.archivo}).length+'</b><span>pagos sin comprobante</span></div>'+
     '<div class="tile"><b>'+S.sops.filter(function(x){return x.estado==='Pendiente'}).length+'</b><span>documentos de exoneración por revisar</span></div>'+
     '<div class="tile"><b>Bs. '+fmtMoney(tot)+'</b><span>total cargado en el '+t+' trimestre</span></div>';
-  var q=S.q.trim().toLowerCase();
+  var nq=function(x){return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')};
+  var qw=nq(S.q).replace(/(\d)[.,](?=\d)/g,'$1').split(/\s+/).filter(Boolean);
   var rows=sts.filter(function(s){
-    if(q&&(s.nombres+' '+s.apellidos+' '+s.ci).toLowerCase().indexOf(q)<0)return false;
+    if(qw.length){var hay=nq(s.nombres+' '+s.apellidos+' '+s.ci);if(!qw.every(function(w){return hay.indexOf(w)>=0}))return false}
     return S.estadoF==='todos'||statusFor(s,t)===S.estadoF;
   });
   var cmp=function(a,b){
@@ -594,7 +613,8 @@ document.addEventListener('click',function(e){
   else if(act==='goadmin'){e.preventDefault();S.view='admin';render()}
   else if(act==='xlsx')exportXlsx();
   else if(act==='confirmci')confirmCi();
-  else if(act==='salir'){ls('pp_ci',null);S.ci=null;S.alumno=null;S.cand=null;S.candName='';S.misItems=[];S.misSop=[];S.editId=null;render()}
+  else if(act==='pick')pickCi(t.dataset.ci);
+  else if(act==='salir'){ls('pp_ci',null);S.ci=null;S.alumno=null;S.cand=null;S.candName='';S.cands=null;S.qtext='';S.misItems=[];S.misSop=[];S.editId=null;render()}
   else if(act==='refresh')refreshAdmin('Datos actualizados.');
   else if(act==='logout'){sb.auth.signOut().then(function(){S.admin=false;S.view='mia';S.roster=[];S.items=[];S.sops=[];render()})}
   else if(act==='open'){S.open=(S.open===t.dataset.ci)?null:t.dataset.ci;renderAdminData()}
@@ -623,7 +643,7 @@ document.addEventListener('submit',function(e){
   else if(xx)addSoporte(xx[1]);
   else if(id==='eform')saveEdit();
   else if(id==='aform')adminAdd();
-  else if(id==='cform'){var v=$('#cci').value.replace(/\D/g,'');if(v)findCi(v)}
+  else if(id==='cform'){var raw=$('#cci').value.trim(),v=raw.replace(/[.\s]/g,'');S.qtext=raw;if(/^[vVeE]?-?\d+$/.test(v))findCi(v.replace(/\D/g,''));else if(raw.length>=3)findText(raw);else setMsg('bad','Escribe al menos 3 letras de tu nombre o apellido, o tu cédula.')}
   else if(id==='lform'){
     sb.auth.signInWithPassword({email:ADMIN_EMAIL,password:$('#lpass').value}).then(function(r){
       if(r.error){S.loginErr='Clave incorrecta.';render();return}
