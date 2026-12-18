@@ -415,7 +415,7 @@ function renderAdmin(){
   '<div class="card"><div class="row">'+
     '<label>Trimestre<select id="ftrim">'+TRIMS.map(function(t){return '<option value="'+t+'"'+(S.trim===t?' selected':'')+'>'+t+' Trimestre</option>'}).join('')+'</select></label>'+
     '<label>Estado<select id="festado">'+['todos','Sin carga','Por verificar','Observado','Verificado','Exonerado'].map(function(e){return '<option value="'+e+'"'+(S.estadoF===e?' selected':'')+'>'+(e==='todos'?'Todos':e)+'</option>'}).join('')+'</select></label>'+
-    '<label>Ordenar por<select id="fsort">'+[['ci','Cédula (menor a mayor)'],['ape','Apellido (A a Z)'],['nro','Número del libro']].map(function(o){return '<option value="'+o[0]+'"'+(S.sort===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
+    '<label>Ordenar por<select id="fsort">'+[['ci','Cédula (menor a mayor)'],['ape','Apellido (A a Z)'],['nro','Orden original del libro']].map(function(o){return '<option value="'+o[0]+'"'+(S.sort===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
     '<label style="flex:2 1 220px">Buscar por nombre o cédula<input id="fq" value="'+esc(S.q)+'" placeholder="Escribe para filtrar"></label>'+
     '<div class="fit"><button class="btn ghost" data-act="refresh">Actualizar</button></div>'+
     '<div class="fit"><button class="btn" id="xlsx">Descargar Excel</button></div>'+
@@ -438,11 +438,13 @@ function renderAdminData(){
     if(q&&(s.nombres+' '+s.apellidos+' '+s.ci).toLowerCase().indexOf(q)<0)return false;
     return S.estadoF==='todos'||statusFor(s,t)===S.estadoF;
   });
-  rows=rows.slice().sort(function(a,b){
+  var cmp=function(a,b){
     if(S.sort==='ape')return (a.apellidos+' '+a.nombres).localeCompare(b.apellidos+' '+b.nombres,'es');
     if(S.sort==='nro')return (a.nro||9999)-(b.nro||9999);
     return (parseInt(a.ci,10)||0)-(parseInt(b.ci,10)||0);
-  });
+  };
+  var rank={};sts.slice().sort(cmp).forEach(function(x,k){rank[x.ci]=k+1});
+  rows=rows.slice().sort(cmp);
   var pc={'Sin carga':'neutral','Por verificar':'warn','Observado':'bad','Verificado':'good','Exonerado':'neutral','Parcial':'warn'};
   var h='<table><thead><tr><th>Nro</th><th>Alumno</th><th>Cédula</th><th class="num">Matrícula</th><th class="num">Gastos</th><th>Estado</th></tr></thead><tbody>';
   if(!rows.length)h+='<tr><td colspan="6" class="muted">Ningún alumno coincide con el filtro.</td></tr>';
@@ -454,7 +456,7 @@ function renderAdminData(){
       return l.length+' · Bs. '+fmtMoney(l.reduce(function(a,i){return a+i.monto},0));
     };
     var st=statusFor(s,t);
-    h+='<tr class="click" data-act="open" data-ci="'+esc(s.ci)+'"><td>'+(s.nro||'')+'</td><td>'+esc(s.apellidos+' '+s.nombres)+'</td><td>'+esc(s.ci)+'</td><td class="num">'+cell('mat')+'</td><td class="num">'+cell('gas')+'</td><td><span class="pill '+(pc[st]||'neutral')+'">'+st+'</span></td></tr>';
+    h+='<tr class="click" data-act="open" data-ci="'+esc(s.ci)+'"><td>'+rank[s.ci]+'</td><td>'+esc(s.apellidos+' '+s.nombres)+'</td><td>'+esc(s.ci)+'</td><td class="num">'+cell('mat')+'</td><td class="num">'+cell('gas')+'</td><td><span class="pill '+(pc[st]||'neutral')+'">'+st+'</span></td></tr>';
     if(S.open===s.ci)h+='<tr class="detail"><td colspan="6">'+detailHtml(s,dm)+'</td></tr>';
   });
   list.innerHTML=h+'</tbody></table>';
