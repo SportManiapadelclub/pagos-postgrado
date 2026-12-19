@@ -145,7 +145,7 @@ function pillFor(e){
 function setMsg(type,text){var m=$('#msg');if(m){m.className='msg '+type;m.textContent=text;m.hidden=false;try{m.scrollIntoView({behavior:'smooth',block:'nearest'})}catch(e){}}}
 function norm(r){return {id:r.id,ci:r.ci,trim:r.trimestre,conc:r.concepto,fecha:r.fecha,banco:r.banco,ref:r.ref,monto:Number(r.monto),estado:r.estado,obs:r.obs||'',origen:r.origen,archivo:r.archivo||null}}
 function normS(r){return {id:r.id,ci:r.ci,trim:r.trimestre,conc:r.concepto,archivo:r.archivo,nombre:r.nombre||'',estado:r.estado,obs:r.obs||''}}
-function errText(e,def){if(e&&e.local)return e.message;var m=(e&&e.message)||'';return /duplic|ya está cargada|futura|no registrada|comprobante|documento|corregir|adjuntar|archivo/i.test(m)?m:def}
+function errText(e,def){if(e&&e.local)return e.message;var m=(e&&e.message)||'';return /duplic|ya está cargada|futura|no registrada|comprobante|documento|corregir|adjuntar|archivo|ya pertenece|no válida|Escribe tu|demasiado/i.test(m)?m:def}
 function lerr(m){var e=new Error(m);e.local=true;return e}
 
 /* ---------- arranque ---------- */
@@ -279,14 +279,14 @@ function resumenHtml(){
 
 /* ---------- vista del alumno ---------- */
 function itemHtml(i){
-  var editable=i.origen==='alumno'&&i.estado!=='Verificado';
+  var editable=i.origen!=='admin',borrable=i.origen==='alumno'&&i.estado!=='Verificado';
   var h='<div class="item"><div><b>'+esc(CONC[i.conc]||i.conc)+'</b><div class="muted small">'+fmtDate(i.fecha)+' · '+esc(i.banco)+'</div></div>'+
     '<div class="small">Referencia '+esc(i.ref)+'<div class="muted">'+(i.origen==='libro'?'Registrado en el libro administrativo':i.origen==='admin'?'Registrado por administración':'Cargado por ti')+'</div>'+
     '<div>'+(i.archivo?'<span class="pill good">Comprobante cargado</span>':'<span class="pill warn">Sin comprobante</span>')+'</div></div>'+
     '<div style="font-variant-numeric:tabular-nums">Bs. '+fmtMoney(i.monto)+'</div>'+
     '<div class="acts">'+pillFor(i.estado)+
       (!i.archivo?' <button class="btn sm" data-act="attach" data-id="'+esc(i.id)+'">Adjuntar comprobante</button>':'')+
-      (editable?' <button class="btn ghost sm" data-act="edit" data-id="'+esc(i.id)+'">Corregir</button> <button class="btn danger sm" data-act="mdel" data-id="'+esc(i.id)+'">Eliminar</button>':'')+
+      (editable?' <button class="btn ghost sm" data-act="edit" data-id="'+esc(i.id)+'">Corregir</button>':'')+(borrable?' <button class="btn danger sm" data-act="mdel" data-id="'+esc(i.id)+'">Eliminar</button>':'')+
     '</div>'+
     (i.estado==='Observado'&&i.obs?'<div class="small" style="grid-column:1/-1;color:var(--bad)">Observación de la administración: '+esc(i.obs)+'</div>':'');
   if(S.editId===i.id)h+='<div class="edit"><h3>Corregir este pago</h3>'+formHtml('e',null,true,'Guardar corrección')+'<div class="hint" style="margin-top:6px">Si no eliges un archivo nuevo, se mantiene el comprobante actual. <button class="btn ghost sm" type="button" data-act="canceledit">Cancelar</button></div></div>';
@@ -308,7 +308,12 @@ function renderMine(){
     return h+'</div>';
   }
   var r=S.alumno,exo=r.exo||{};
-  h+='<div class="card row" style="align-items:center"><div><h2>'+esc(r.nombres+' '+r.apellidos)+'</h2><div class="muted small">Cédula '+esc(S.ci)+'</div></div><div class="fit"><button class="btn ghost sm" data-act="salir">No soy yo</button></div></div>';
+  h+='<div class="card row" style="align-items:center"><div><h2>'+esc(r.nombres+' '+r.apellidos)+'</h2><div class="muted small">Cédula '+esc(S.ci)+'</div></div><div class="fit"><button class="btn ghost sm" data-act="editdatos">Corregir mis datos</button> <button class="btn ghost sm" data-act="salir">No soy yo</button></div></div>';
+  if(S.editDatos)h+='<div class="card"><h2>Corregir mis datos</h2><p class="muted small" style="margin:0 0 12px">Cambia lo que esté mal escrito. Tus pagos y documentos se mantienen. La administración verá que corregiste tus datos.</p><form id="dform" class="grid" novalidate>'+
+    '<label>Cédula (solo números)<input id="dci" inputmode="numeric" value="'+esc(S.ci)+'" autocomplete="off"></label>'+
+    '<label>Apellidos<input id="dape" value="'+esc(r.apellidos)+'" autocomplete="off"></label>'+
+    '<label>Nombres<input id="dnom" value="'+esc(r.nombres)+'" autocomplete="off"></label>'+
+    '<div style="display:flex;align-items:flex-end;gap:8px"><button class="btn" type="submit" id="dgo">Guardar mis datos</button><button class="btn ghost" type="button" data-act="canceldatos">Cancelar</button></div></form></div>';
   h+=resumenHtml();
   TRIMS.forEach(function(t){
     var list=S.misItems.filter(function(i){return i.trim===t}).sort(function(a,b){return (a.conc+a.fecha)<(b.conc+b.fecha)?-1:1});
@@ -399,6 +404,16 @@ async function addSoporte(t){
     await cargarMios();render();setMsg('good','Documento enviado. Queda en revisión por la administración.');
   }catch(e){btn.disabled=false;btn.textContent='Enviar documento';setMsg('bad',errText(e,'No se pudo enviar el documento.'))}
 }
+async function saveDatos(){
+  var nci=$('#dci').value.replace(/\D/g,''),ape=$('#dape').value.trim(),nom=$('#dnom').value.trim();
+  if(nci.length<5)return setMsg('bad','Escribe tu cédula con solo números.');
+  if(!ape||!nom)return setMsg('bad','Escribe tu nombre y tu apellido.');
+  var btn=$('#dgo');btn.disabled=true;btn.textContent='Guardando…';
+  var r=await sb.rpc('corregir_datos',{p_ci:S.ci,p_nuevo_ci:nci,p_nombres:nom,p_apellidos:ape});
+  if(r.error){btn.disabled=false;btn.textContent='Guardar mis datos';return setMsg('bad',errText(r.error,'No se pudieron guardar los datos. Vuelve a intentar.'))}
+  var nuevo=r.data||nci;ls('pp_ci',nuevo);S.editDatos=false;
+  await abrirAlumno(nuevo,false);render();setMsg('good','Tus datos fueron corregidos.');
+}
 async function delMine(id){
   var r=await sb.rpc('eliminar_pago',{p_ci:S.ci,p_id:id});
   if(r.error)return setMsg('bad','No se pudo eliminar.');
@@ -484,6 +499,7 @@ function renderAdminData(){
 function detailHtml(s,dm){
   var mine=S.items.filter(function(i){return i.ci===s.ci}).sort(function(a,b){return (a.trim+a.conc+a.fecha)<(b.trim+b.conc+b.fecha)?-1:1});
   var h='<h3>'+esc(s.apellidos+' '+s.nombres)+' · Cédula '+esc(s.ci)+'</h3>';
+  if(s.corregido&&s.original)h+='<div class="msg info" style="margin-bottom:10px">Datos corregidos por el alumno. Antes decía: '+esc((s.original.apellidos||'')+' '+(s.original.nombres||''))+' · Cédula '+esc(s.original.ci||'')+'</div>';
   if(!mine.length)h+='<div class="muted small">Sin referencias cargadas.</div>';
   else h+='<div class="items">'+mine.map(function(i){
     return '<div class="item"><div><b>'+i.trim+' · '+esc(CONC[i.conc]||i.conc)+'</b><div class="muted small">'+fmtDate(i.fecha)+' · '+esc(i.banco)+'</div></div>'+
@@ -615,7 +631,7 @@ document.addEventListener('click',function(e){
   else if(act==='xlsx')exportXlsx();
   else if(act==='confirmci')confirmCi();
   else if(act==='pick')pickCi(t.dataset.ci);
-  else if(act==='salir'){ls('pp_ci',null);S.ci=null;S.alumno=null;S.cand=null;S.candName='';S.cands=null;S.qtext='';S.misItems=[];S.misSop=[];S.editId=null;render()}
+  else if(act==='salir'){ls('pp_ci',null);S.ci=null;S.alumno=null;S.cand=null;S.candName='';S.cands=null;S.qtext='';S.editDatos=false;S.misItems=[];S.misSop=[];S.editId=null;render()}
   else if(act==='refresh')refreshAdmin('Datos actualizados.');
   else if(act==='logout'){sb.auth.signOut().then(function(){S.admin=false;S.view='mia';S.roster=[];S.items=[];S.sops=[];render()})}
   else if(act==='open'){S.open=(S.open===t.dataset.ci)?null:t.dataset.ci;renderAdminData()}
@@ -624,6 +640,8 @@ document.addEventListener('click',function(e){
     adminAction(act,t.dataset.id);
   }
   else if(act==='vf')verArchivo(t.dataset.path);
+  else if(act==='editdatos'){S.editDatos=true;render()}
+  else if(act==='canceldatos'){S.editDatos=false;render()}
   else if(act==='edit'){S.editId=t.dataset.id;render()}
   else if(act==='canceledit'){S.editId=null;render()}
   else if(act==='attach'){S.attachId=t.dataset.id;var ai=$('#attachinp');if(ai)ai.click()}
@@ -643,6 +661,7 @@ document.addEventListener('submit',function(e){
   if(mm)addMine('m'+mm[1]);
   else if(xx)addSoporte(xx[1]);
   else if(id==='eform')saveEdit();
+  else if(id==='dform')saveDatos();
   else if(id==='aform')adminAdd();
   else if(id==='cform'){var raw=$('#cci').value.trim(),v=raw.replace(/[.\s]/g,'');S.qtext=raw;if(/^[vVeE]?-?\d+$/.test(v))findCi(v.replace(/\D/g,''));else if(raw.length>=3)findText(raw);else setMsg('bad','Escribe al menos 3 letras de tu nombre o apellido, o tu cédula.')}
   else if(id==='lform'){
