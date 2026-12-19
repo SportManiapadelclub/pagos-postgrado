@@ -237,6 +237,7 @@ function readForm(p,existing){
   if((existing||[]).some(function(x){return x.ref===ref&&x.monto===monto&&String(x.banco).toLowerCase()===banco.toLowerCase()}))return {err:'Esa referencia con ese monto ya está cargada.'};
   return {v:{trimestre:g('trim'),concepto:g('conc'),fecha:fecha,banco:banco,ref:ref,monto:monto}};
 }
+function personExo(st){var e=(st&&st.exo)||{};return Object.keys(e).some(function(k){return !!e[k]})}
 function soporteFormHtml(t){
   return '<form id="x'+t+'form" class="grid" novalidate>'+
    '<input type="hidden" id="x'+t+'conc" value="mat">'+
@@ -247,12 +248,12 @@ function soporteFormHtml(t){
 /* ---------- resumen: qué falta ---------- */
 function estConc(t,c){
   var items=S.misItems.filter(function(i){return i.trim===t&&i.conc===c});
-  var sops=S.misSop.filter(function(x){return x.trim===t});
-  var exo=(S.alumno.exo||{})[t+'_'+c];
-  if(exo){
+  var sops=S.misSop;
+  var exo=personExo(S.alumno)?'EXONERADO':'';
+  if(exo&&!items.length){
     var ob=sops.filter(function(x){return x.estado==='Observado'});
     if(ob.length)return {k:'bad',t:'Corregir el documento de exoneración',w:ob[0].obs||'La administración observó el documento.'};
-    if(!sops.length)return {k:'warn',t:'Falta el documento de exoneración',w:'Figuras como '+String(exo).toLowerCase()+'. Sube el documento para corroborarlo.'};
+    if(!sops.length)return {k:'warn',t:'Falta el documento de exoneración',w:'Figuras como exonerado. Sube un documento para corroborarlo, sirve para todos los trimestres.'};
     if(sops.every(function(x){return x.estado==='Verificado'}))return {k:'good',t:'Exonerado y verificado',w:''};
     return {k:'info',t:'Documento en revisión',w:'La administración está revisando tu exoneración.'};
   }
@@ -315,23 +316,24 @@ function renderMine(){
     '<label>Nombres<input id="dnom" value="'+esc(r.nombres)+'" autocomplete="off"></label>'+
     '<div style="display:flex;align-items:flex-end;gap:8px"><button class="btn" type="submit" id="dgo">Guardar mis datos</button><button class="btn ghost" type="button" data-act="canceldatos">Cancelar</button></div></form></div>';
   h+=resumenHtml();
+  var allSop=S.misSop;
+  h+='<div class="card"><h2>Exoneración</h2>';
+  if(personExo(r))h+='<div class="small muted">En el libro administrativo figuras como exonerado. La exoneración vale para todos los trimestres.</div>';
+  h+='<p class="muted small" style="margin:6px 0 10px">Si estás exonerado, sube aquí un solo documento que lo respalde. Sirve para todos los trimestres.</p>';
+  if(allSop.length)h+='<div class="items">'+allSop.map(function(x){
+    return '<div class="item"><div><b>Documento de exoneración</b><div class="muted small">'+esc(x.nombre||'Documento')+'</div></div><div></div><div></div>'+
+      '<div class="acts">'+pillFor(x.estado)+(x.estado!=='Verificado'?' <button class="btn danger sm" data-act="sdelmine" data-id="'+esc(x.id)+'">Eliminar</button>':'')+'</div>'+
+      (x.estado==='Observado'&&x.obs?'<div class="small" style="grid-column:1/-1;color:var(--bad)">Observación de la administración: '+esc(x.obs)+'</div>':'')+'</div>';
+  }).join('')+'</div>';
+  h+=soporteFormHtml('II')+'</div>';
   TRIMS.forEach(function(t){
     var list=S.misItems.filter(function(i){return i.trim===t}).sort(function(a,b){return (a.conc+a.fecha)<(b.conc+b.fecha)?-1:1});
-    var sops=S.misSop.filter(function(x){return x.trim===t});
     var tot=list.reduce(function(a,i){return a+i.monto},0);
     h+='<div class="card"><h2>'+t+' Trimestre</h2><p class="muted small" style="margin:0 0 12px">Carga cada depósito con su comprobante. Puedes agregar todas las referencias que necesites, para matrícula y para gastos administrativos.</p>'+formHtml('m'+t,t);
     h+='<div class="sub"><span>Pagos cargados en el '+t+' trimestre</span><span class="muted" style="font-weight:400">'+list.length+' referencia'+(list.length===1?'':'s')+' · Bs. '+fmtMoney(tot)+'</span></div>';
     if(!list.length)h+='<div class="muted small" style="padding:8px 0">Todavía no hay pagos cargados en este trimestre.</div>';
     else h+='<div class="items">'+list.map(itemHtml).join('')+'</div>';
-    h+='<div class="sub"><span>Exoneración del '+t+' trimestre</span></div>';
-    ['mat','gas'].forEach(function(c){if(exo[t+'_'+c])h+='<div class="small muted">'+CONC[c]+': '+esc(exo[t+'_'+c])+'</div>'});
-    h+='<p class="muted small" style="margin:6px 0 10px">Si estás exonerado, sube aquí un solo documento que respalde tu exoneración. Sirve para todo el trimestre.</p>';
-    if(sops.length)h+='<div class="items">'+sops.map(function(x){
-      return '<div class="item"><div><b>Documento de exoneración</b><div class="muted small">'+esc(x.nombre||'Documento')+'</div></div><div></div><div></div>'+
-        '<div class="acts">'+pillFor(x.estado)+(x.estado!=='Verificado'?' <button class="btn danger sm" data-act="sdelmine" data-id="'+esc(x.id)+'">Eliminar</button>':'')+'</div>'+
-        (x.estado==='Observado'&&x.obs?'<div class="small" style="grid-column:1/-1;color:var(--bad)">Observación de la administración: '+esc(x.obs)+'</div>':'')+'</div>';
-    }).join('')+'</div>';
-    h+=soporteFormHtml(t)+'</div>';
+    h+='</div>';
   });
   return h;
 }
@@ -437,18 +439,17 @@ function dupMap(items){var m={};items.forEach(function(it){var k=[it.banco,it.re
 function isDup(it,m){return m[[it.banco,it.ref,it.monto].join('|').toLowerCase()]>1}
 function statusFor(st,t){
   var mine=S.items.filter(function(i){return i.ci===st.ci&&i.trim===t});
-  var exoM=(st.exo||{})[t+'_mat'],exoG=(st.exo||{})[t+'_gas'];
-  if(!mine.length)return (exoM&&exoG)?'Exonerado':(exoM||exoG)?'Parcial':'Sin carga';
+  if(!mine.length)return personExo(st)?'Exonerado':'Sin carga';
   if(mine.some(function(i){return i.estado==='Observado'}))return 'Observado';
   if(mine.some(function(i){return i.estado==='Pendiente'}))return 'Por verificar';
   return 'Verificado';
 }
 function exoStat(st,t){
-  var ex=st.exo||{};if(!ex[t+'_mat']&&!ex[t+'_gas'])return null;
-  return S.sops.some(function(x){return x.ci===st.ci&&x.trim===t})?'Con documento':'Sin documento';
+  if(!personExo(st))return null;
+  return S.sops.some(function(x){return x.ci===st.ci})?'Con documento':'Sin documento';
 }
 function exoVerif(st,t){
-  var sp=S.sops.filter(function(x){return x.ci===st.ci&&x.trim===t});
+  var sp=S.sops.filter(function(x){return x.ci===st.ci});
   if(!sp.length)return '';
   return sp.some(function(x){return x.estado==='Observado'})?'Observado':sp.every(function(x){return x.estado==='Verificado'})?'Verificado':'Por verificar';
 }
@@ -475,7 +476,7 @@ function renderAdminData(){
     '<div class="tile"><b>'+items.filter(function(i){return i.estado==='Pendiente'}).length+'</b><span>referencias por verificar</span></div>'+
     '<div class="tile"><b>'+items.filter(function(i){return !i.archivo}).length+'</b><span>pagos sin comprobante</span></div>'+
     '<div class="tile"><b>'+S.sops.filter(function(x){return x.estado==='Pendiente'}).length+'</b><span>documentos de exoneración por revisar</span></div>'+
-    '<div class="tile"><b>'+sts.filter(function(x){return exoStat(x,t)==='Sin documento'}).length+'</b><span>exonerados sin documento en el '+t+' trimestre</span></div>'+
+    '<div class="tile"><b>'+sts.filter(function(x){return exoStat(x,t)==='Sin documento'}).length+'</b><span>exonerados sin documento</span></div>'+
     '<div class="tile"><b>Bs. '+fmtMoney(tot)+'</b><span>total cargado en el '+t+' trimestre</span></div>';
   var nq=function(x){return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')};
   var qw=nq(S.q).replace(/(\d)[.,](?=\d)/g,'$1').split(/\s+/).filter(Boolean);
@@ -533,7 +534,7 @@ function detailHtml(s,dm){
   h+='<h3 style="margin-top:16px">Documentos de exoneración enviados</h3>';
   if(!sp.length)h+='<div class="muted small">El alumno no ha enviado documentos de exoneración.</div>';
   else h+='<div class="items">'+sp.map(function(x){
-    return '<div class="item"><div><b>'+x.trim+' Trimestre · Documento de exoneración</b><div class="muted small">'+esc(x.nombre||'Documento')+'</div></div>'+
+    return '<div class="item"><div><b>Documento de exoneración</b><div class="muted small">'+esc(x.nombre||'Documento')+'</div></div>'+
       '<div><button class="btn ghost sm" data-act="vf" data-path="'+esc(x.archivo)+'">Ver documento</button></div><div>'+pillFor(x.estado)+'</div>'+
       '<div class="acts"><button class="btn sm" data-act="sver" data-id="'+esc(x.id)+'">Verificar</button><button class="btn ghost sm" data-act="sobs" data-id="'+esc(x.id)+'">Observar</button><button class="btn danger sm" data-act="sdel" data-id="'+esc(x.id)+'">Eliminar</button></div>'+
       (x.obs?'<div class="small" style="grid-column:1/-1">Observación: '+esc(x.obs)+'</div>':'')+'</div>';
@@ -607,13 +608,12 @@ function exportXlsx(){
   });
   var wd=X.utils.aoa_to_sheet(d);wd['!cols']=[{wch:6},{wch:24},{wch:24},{wch:12},{wch:10},{wch:24},{wch:12},{wch:14},{wch:12},{wch:14},{wch:12},{wch:30},{wch:14},{wch:10},{wch:13}];
   X.utils.book_append_sheet(wb,wd,'Detalle');
-  var ex=[['Nro','Apellidos','Nombres','Cédula','Trimestre','Condición','Documento','Estado del documento']];
-  S.roster.forEach(function(st){TRIMS.forEach(function(t){
-    var e=exoStat(st,t);if(!e)return;
-    var txt=(st.exo||{})[t+'_mat']||(st.exo||{})[t+'_gas'];
-    ex.push([st.nro||'',st.apellidos,st.nombres,st.ci,t,txt,e==='Con documento'?'Exonerado con documento':'Exonerado sin documento',exoVerif(st,t)]);
-  })});
-  var we=X.utils.aoa_to_sheet(ex);we['!cols']=[{wch:6},{wch:24},{wch:24},{wch:12},{wch:10},{wch:16},{wch:26},{wch:20}];
+  var ex=[['Nro','Apellidos','Nombres','Cédula','Condición','Documento','Estado del documento']];
+  S.roster.forEach(function(st){
+    var e=exoStat(st,'II');if(!e)return;
+    ex.push([st.nro||'',st.apellidos,st.nombres,st.ci,'Exonerado',e==='Con documento'?'Exonerado con documento':'Exonerado sin documento',exoVerif(st,'II')]);
+  });
+  var we=X.utils.aoa_to_sheet(ex);we['!cols']=[{wch:6},{wch:24},{wch:24},{wch:12},{wch:14},{wch:26},{wch:20}];
   X.utils.book_append_sheet(wb,we,'Exoneraciones');
   var rs=[['Trimestre','Concepto','Referencias','Total (Bs.)']];
   TRIMS.forEach(function(t){['mat','gas'].forEach(function(c){
